@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f3ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>デジタル手帳 R2</title>
+<title>デジタル手帳 R3</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="top">
- <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R2</span></div></div>
+ <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R3</span></div></div>
  <div class="topactions"><span id="saveState" class="savestate" role="status">読み込み中…</span><button id="googleBtn" class="button outline"><span class="dot" id="googleDot"></span><span id="googleLabel">Google連携</span></button><button id="settingsBtn" class="button icon" aria-label="設定">⚙</button></div>
 </header>
 <div id="notice" role="status" hidden></div>
@@ -75,26 +75,26 @@
  <h3>手帳データの保存先</h3>
  <div class="storage-cards">
   <button class="storage-option" id="useLocal" type="button"><strong>端末内</strong><small>写真・資料も端末内保存</small></button>
-  <button class="storage-option cloud-option" id="useCloud" type="button"><strong>OneDrive</strong><small>写真・資料はクラウド優先</small></button>
+  <button class="storage-option cloud-option" id="useCloud" type="button"><strong>Google Drive</strong><small>写真・資料はクラウド優先</small></button>
  </div>
  <p id="cloudStatus" role="status">現在：端末内保存</p>
- <details id="cloudDetails"><summary>OneDriveの接続設定</summary>
-  <p>個人用Microsoftアカウントのアプリ登録（SPA）で取得したクライアントIDを設定します。専用フォルダへのアクセスのみ許可します。</p>
-  <label>Microsoft アプリケーション（クライアント）ID<input id="msClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off"></label>
-  <p class="muted">リダイレクトURI：<code id="msRedirect"></code></p>
-  <div class="row"><button id="msConnect" class="button primary" type="button">Microsoft接続</button><button id="msDisconnect" class="button" type="button">接続解除</button></div>
+ <details id="cloudDetails"><summary>Google Driveの接続設定</summary>
+  <p>Google Drive API を有効にしたWeb用OAuthクライアントIDを設定します。Googleカレンダーで使用したIDを再利用できます（同じプロジェクトでDrive APIも有効な場合）。この手帳の専用フォルダのファイルだけを操作します。</p>
+  <label>Google OAuth クライアント ID<input id="msClientId" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off"></label>
+  <p class="muted">許可する JavaScript 生成元：<code id="msRedirect"></code></p>
+  <div class="row"><button id="msConnect" class="button primary" type="button">Google Drive接続</button><button id="msDisconnect" class="button" type="button">接続解除</button></div>
  </details>
- <div class="row cloud-actions"><button id="msSave" class="button outline" type="button">OneDriveに保存</button><button id="msRestore" class="button outline" type="button">OneDriveから読込</button></div>
+ <div class="row cloud-actions"><button id="msSave" class="button outline" type="button">Google Driveに保存</button><button id="msRestore" class="button outline" type="button">Google Driveから読込</button></div>
  <div id="msCopies"></div>
- <p class="muted">OneDrive優先では手帳の軽量データを端末にも保存します。写真・PDFは開くときだけ取得し、端末への常時保存はしません。接続が切れた間のメモは端末に残り、再接続後に保存します。</p>
- <p class="muted">R2は端末ごとの保存コピー方式です。他の端末からは手動で読込可能です（自動統合は未実装）。</p>
+ <p class="muted">Google Drive優先では手帳の軽量データを端末にも保存します。写真・PDFは開くときだけ取得し、端末への常時保存はしません。接続が切れた間のメモは端末に残り、再接続後に保存します。</p>
+ <p class="muted">R3は端末ごとの保存コピー方式です。他の端末からは手動で読込可能です（自動統合は未実装）。</p>
  </section>
  <section class="setting-block"><h3>手帳データのバックアップ</h3><p>手帳の予定、メモ、筆跡、写真・資料のバックアップを保存できます。Google予定はGoogle側で管理されます。</p><div class="row"><button id="backup" class="button outline">完全バックアップ</button><button id="lightBackup" class="button outline" type="button">軽量バックアップ</button><button id="restore" class="button outline">バックアップを復元</button><input id="restoreInput" type="file" accept=".json,application/json" hidden></div><p>復元は現在の手帳データを置き換えます。事前にバックアップを保存してください。</p></section>
- <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R2では端末間の自動統合は未実装です。OneDriveやバックアップから手動で読み込めます。</p></section>
+ <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R3では端末間の自動統合は未実装です。Google Driveやバックアップから手動で読み込めます。</p></section>
 </dialog>
 <dialog id="previewDialog"><div class="dialog-heading"><h2 id="previewTitle">添付資料</h2><button class="button icon" data-close="previewDialog" aria-label="閉じる">×</button></div><div id="previewContent"></div><div class="dialog-actions"><a id="previewDownload" class="button outline" download>ファイルを保存</a></div></dialog>
 <dialog id="searchDialog">
  <div class="dialog-heading"><h2>手帳を検索</h2><button class="button icon" data-close="searchDialog" aria-label="閉じる">×</button></div><input id="searchTerm" type="search" placeholder="メモ・予定名・添付ファイル名"><div id="searchResults"></div>
 </dialog>
-<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R2</span></footer>
+<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R3</span></footer>
 </body></html>

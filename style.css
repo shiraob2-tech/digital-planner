@@ -29,3 +29,8 @@
 .sync-choice button{justify-self:start}.sync-mini{white-space:nowrap}
 .sync-apply-lock .workspace,.sync-apply-lock .top{pointer-events:none}
 @media(max-width:500px){.topactions{flex-wrap:wrap;justify-content:flex-end}.sync-mini{font-size:10px!important;padding:4px 6px!important}}
+
+.agenda-location{margin-top:3px;color:var(--ink)}
+.agenda-description{margin-top:3px;white-space:pre-line;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:var(--muted)}
+#eventDescription{min-height:80px}
+#eventLocationHelp,#eventDescriptionHelp{display:block;margin-top:2px;line-height:1.4;font-weight:400}

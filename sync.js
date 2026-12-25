@@ -8,7 +8,7 @@
  function allowed(){return enabled()&&cloud()?.syncAllowed()&&cloud().syncBinding()===pref.binding}
  function busyEditing(){const a=document.activeElement;return !!(appMutationCount||drawing||fingerScroll||$('eventDialog').open||$('previewDialog').open||$('searchDialog').open||(a?.closest?.('.workspace')&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName)))}
  function say(s,w=false){message=s;warn=w;view()}
- function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n'+v.location:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return v.name||v.title||v.url||'記録'}
+ function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n場所：'+v.location:'')+(v.description?'\n説明：'+v.description:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return v.name||v.title||v.url||'記録'}
  function conflictList(){
   const list=$('syncConflicts');if(!list)return;
   const conflicts=engine.conflicts(r7State),sig=JSON.stringify([enabled(),allowed(),running,conflicts]);if(sig===conflictSig)return;conflictSig=sig;list.replaceChildren();if(!conflicts.length)return;

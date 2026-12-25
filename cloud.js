@@ -51,7 +51,7 @@ async function completeAuth(id,r){
  if(r.error)throw Error(r.error_description||r.error);
  if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))throw Error('Google Driveのファイル権限が許可されていません。');
  access=r.access_token;expiry=Date.now()+Number(r.expires_in||3600)*1000-30000;root=null;binding='';account='';
- try{const a=await api(DRIVE+'/about?'+new URLSearchParams({fields:'user(permissionId,emailAddress)'}));if(!a.user?.permissionId)throw Error('アカウントを識別できません。');root=await resolveFolder(id,a.user);binding=id+'|'+a.user.permissionId+'|'+root.id;account=a.user.emailAddress||'';cfg.clientId=id;remember();viewStatus('Google Driveに接続しました。');notice('Google Drive接続が完了しました。設定からGoogle Driveを保存先に選択できます。');if(active()&&cfg.dirty)queueSave()}
+ try{const a=await api(DRIVE+'/about?'+new URLSearchParams({fields:'user(permissionId,emailAddress)'}));if(!a.user?.permissionId)throw Error('アカウントを識別できません。');root=await resolveFolder(id,a.user);binding=id+'|'+a.user.permissionId+'|'+root.id;account=a.user.emailAddress||'';cfg.clientId=id;remember();viewStatus('Google Driveに接続しました。');notice('Google Drive接続が完了しました。設定からGoogle Driveを保存先に選択できます。');if(active()&&cfg.dirty)queueSave();renderAttachments()}
  catch(e){access='';expiry=0;root=null;binding='';account='';throw e}
 }
 async function startAuth(){
@@ -113,5 +113,5 @@ function disconnect(){access='';expiry=0;root=null;binding='';account='';lastSta
 function ready(){if(started)return;started=true;$('msClientId').value=cfg.clientId||clientId;$('useLocal').onclick=()=>exclusive(migrateLocal);$('useCloud').onclick=()=>exclusive(migrateCloud);$('msConnect').onclick=async()=>{try{await startAuth()}catch(e){notice(e.message,true);alert(e.message)}};$('msDisconnect').onclick=disconnect;$('msSave').onclick=()=>{if(!active())return;cfg.dirty=true;dirtySerial++;remember();queueSave()};$('msRestore').onclick=()=>exclusive(listCopies);$('settingsDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault()});$('settingsDialog').querySelectorAll('[data-close]').forEach(x=>x.addEventListener('click',e=>{if(busy){e.preventDefault();e.stopImmediatePropagation()}},true));viewStatus();
  setInterval(()=>{if(active()&&cfg.dirty&&matching())queueSave();if(access&&Date.now()>=expiry){disconnect();viewStatus('接続期限が切れました。再接続してください。',true)}},60000)
 }
-window.plannerCloud={ready,localSaved:schedule,isActive:active,upload,download};if(window.plannerReady)ready();
+window.plannerCloud={ready,localSaved:schedule,isActive:active,isConnected:matching,upload,download};if(window.plannerReady)ready();
 })();

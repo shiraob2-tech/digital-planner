@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f3ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>デジタル手帳 R5</title>
+<title>デジタル手帳 R6</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=r5">
-<script src="app.js?v=r5" defer></script>
-<script src="cloud.js?v=r5" defer></script>
-<script src="thumbnails.js?v=r5" defer></script>
+<link rel="stylesheet" href="style.css?v=r6">
+<script src="app.js?v=r6" defer></script>
+<script src="cloud.js?v=r6" defer></script>
+<script src="thumbnails.js?v=r6" defer></script>
 </head>
 <body>
 <header class="top">
- <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R5</span></div></div>
+ <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R6</span></div></div>
  <div class="topactions"><span id="saveState" class="savestate" role="status">読み込み中…</span><button id="googleBtn" class="button outline"><span class="dot" id="googleDot"></span><span id="googleLabel">Google連携</span></button><button id="settingsBtn" class="button icon" aria-label="設定">⚙</button></div>
 </header>
 <div id="notice" role="status" hidden></div>
@@ -33,11 +33,12 @@
  <section class="journal panel">
   <div class="panel-top"><div><h2>手帳のページ</h2></div><div class="private-tag" id="storageBadge"><span>●</span> 端末内保存</div></div>
   <div class="day-heading"><div class="day-circle" id="dayNumber"></div><div><h3 id="journalDate"></h3><div class="muted" id="journalWeek"></div></div><button id="printBtn" class="button small">印刷</button></div>
+  <nav class="journal-nav" aria-label="手帳の項目へ移動"><button type="button" class="button small outline" id="jumpInk">手書きへ</button><button type="button" class="button small outline" id="jumpPhotos">写真・資料へ ↓</button><button type="button" class="button small outline" id="jumpLinks">Webリンクへ ↓</button></nav>
   <div class="journal-section">
    <label for="memo" class="section-label">メモ・日記</label><textarea id="memo" placeholder="今日の出来事、思いついたこと、覚えておきたいこと…" spellcheck="true"></textarea>
    <div id="linkedNotes"></div>
   </div>
-  <div class="journal-section">
+  <div class="journal-section" id="inkSection">
    <div class="section-title"><h3>手書き・スケッチ</h3><span class="muted">Apple Pencil / マウス</span></div>
    <div class="ink-tools">
     <button id="pen" class="tool selected" aria-pressed="true">✎ ペン</button><button id="eraser" class="tool" aria-pressed="false">消しゴム</button>
@@ -45,14 +46,14 @@
     <label class="range-label">太さ <input id="inkWidth" type="range" min="1" max="12" value="3" aria-label="ペンの太さ"></label>
     <button id="undo" class="tool">↶ 戻す</button><button id="clearInk" class="tool">消去</button>
    </div>
+   <div class="ink-mode"><label class="touch-toggle"><input type="checkbox" id="finger"> 指でも書く</label><span id="inkModeHelp" class="muted" role="status">オフ：指でスクロール、ペンで手書き</span></div>
    <div class="canvas-wrap"><canvas id="ink" aria-label="手書き用キャンバス"></canvas><div id="inkHint" class="ink-hint">ここに自由に書き込めます</div></div>
-   <label class="touch-toggle"><input type="checkbox" id="finger"> 指でも書く（オフでペンのみ。スクロールは描画欄の外側で）</label>
   </div>
-  <div class="journal-section">
+  <div class="journal-section" id="photoSection">
    <div class="section-title"><h3>写真・資料</h3><button id="attachBtn" class="button outline small">＋ 添付</button><input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" multiple hidden></div>
    <div id="attachments" class="attachments"></div>
   </div>
-  <div class="journal-section">
+  <div class="journal-section" id="linkSection">
    <div class="section-title"><h3>Webリンク</h3><button class="button small" id="linkBtn">＋ リンク</button></div><div id="links"></div>
   </div>
   <p class="footerhint" id="storageFooter">このページのメモ・筆跡・添付資料は Googleカレンダーに送信されません。</p>
@@ -89,14 +90,14 @@
  <div class="row cloud-actions"><button id="msSave" class="button outline" type="button">Google Driveに保存</button><button id="msRestore" class="button outline" type="button">Google Driveから読込</button></div>
  <div id="msCopies"></div>
  <p class="muted">Google Drive優先では手帳の軽量データを端末にも保存します。写真・PDFは開くときだけ取得し、端末への常時保存はしません。接続が切れた間のメモは端末に残り、再接続後に保存します。</p>
- <div class="thumb-setting"><label class="checkrow"><input id="thumbEnabled" type="checkbox" checked> 写真の縮小画像を表示する</label><p class="muted">Google Driveの写真本体は保持せず、端末に小さな縮小画像だけを保存します（キャッシュ上限約4MB）。</p><button class="button small" type="button" id="thumbClear">縮小画像キャッシュを消去</button><p id="thumbStatus" class="muted"></p></div><p class="muted">R5は端末ごとの保存コピー方式です。他の端末からは手動で読込可能です（自動統合は未実装）。</p>
+ <div class="thumb-setting"><label class="checkrow"><input id="thumbEnabled" type="checkbox" checked> 写真の縮小画像を表示する</label><p class="muted">Google Driveの写真本体は保持せず、端末に小さな縮小画像だけを保存します（キャッシュ上限約4MB）。</p><button class="button small" type="button" id="thumbClear">縮小画像キャッシュを消去</button><p id="thumbStatus" class="muted"></p></div><p class="muted">R6は端末ごとの保存コピー方式です。他の端末からは手動で読込可能です（自動統合は未実装）。</p>
  </section>
  <section class="setting-block"><h3>手帳データのバックアップ</h3><p>手帳の予定、メモ、筆跡、写真・資料のバックアップを保存できます。Google予定はGoogle側で管理されます。</p><div class="row"><button id="backup" class="button outline">完全バックアップ</button><button id="lightBackup" class="button outline" type="button">軽量バックアップ</button><button id="restore" class="button outline">バックアップを復元</button><input id="restoreInput" type="file" accept=".json,application/json" hidden></div><p>復元は現在の手帳データを置き換えます。事前にバックアップを保存してください。</p></section>
- <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R5では端末間の自動統合は未実装です。Google Driveやバックアップから手動で読み込めます。</p></section>
+ <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R6では端末間の自動統合は未実装です。Google Driveやバックアップから手動で読み込めます。</p></section>
 </dialog>
 <dialog id="previewDialog"><div class="dialog-heading"><h2 id="previewTitle">添付資料</h2><button class="button icon" data-close="previewDialog" aria-label="閉じる">×</button></div><div id="previewContent"></div><div class="dialog-actions"><a id="previewDownload" class="button outline" download>ファイルを保存</a></div></dialog>
 <dialog id="searchDialog">
  <div class="dialog-heading"><h2>手帳を検索</h2><button class="button icon" data-close="searchDialog" aria-label="閉じる">×</button></div><input id="searchTerm" type="search" placeholder="メモ・予定名・添付ファイル名"><div id="searchResults"></div>
 </dialog>
-<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R5</span></footer>
+<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R6</span></footer>
 </body></html>

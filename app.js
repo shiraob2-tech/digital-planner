@@ -90,9 +90,24 @@ function drawStroke(stroke){if(!stroke.points?.length)return;const w=canvas.widt
 function drawCanvas(){ctx.clearRect(0,0,canvas.width,canvas.height);const strokes=getDay().strokes;for(const s of strokes)drawStroke(s);if(drawing&&drawing.date===selected)drawStroke(drawing.stroke);$('inkHint').hidden=!!(strokes.length||drawing);$('undo').disabled=!strokes.length;$('clearInk').disabled=!strokes.length}
 function point(e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),p:e.pointerType==='pen'?(e.pressure||.5):.5}}
 function finishInk(){if(!drawing)return;const {date:s,stroke}=drawing;drawing=null;getDay(s).strokes.push(stroke);saveDay(s).catch(()=>{});drawCanvas();renderCalendar()}
-canvas.addEventListener('pointerdown',e=>{if(drawing||e.button!==0||(e.pointerType==='touch'&&!$('finger').checked))return;e.preventDefault();canvas.setPointerCapture(e.pointerId);drawing={date:selected,pointer:e.pointerId,stroke:{tool,color:$('inkColor').value,width:Number($('inkWidth').value)/canvas.getBoundingClientRect().width,points:[point(e)]}};drawCanvas()});
-canvas.addEventListener('pointermove',e=>{if(!drawing||drawing.pointer!==e.pointerId)return;e.preventDefault();const es=e.getCoalescedEvents?.()||[e];for(const v of es.length?es:[e])drawing.stroke.points.push(point(v));drawCanvas()});
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(drawing&&drawing.pointer===e.pointerId)finishInk()});
+// R6 — canvas keeps touch-action:none so pen strokes cannot trigger browser panning.
+ // When finger drawing is OFF, route a single finger's vertical drag to page scroll instead.
+let fingerScroll=null;
+function endFingerScroll(){const old=fingerScroll;fingerScroll=null;if(old&&canvas.hasPointerCapture?.(old.pointer))try{canvas.releasePointerCapture(old.pointer)}catch{}}
+function updateInkMode(){endFingerScroll();const on=$('finger').checked;canvas.classList.toggle('finger',on);$('inkModeHelp').textContent=on?'オン：指でも描画。スクロールは欄の外側で':'オフ：指でスクロール、ペンで手書き'}
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0||drawing)return;
+ if(e.pointerType==='touch'&&!$('finger').checked){if(fingerScroll||e.isPrimary===false)return;e.preventDefault();fingerScroll={pointer:e.pointerId,y:e.clientY};try{canvas.setPointerCapture(e.pointerId)}catch{}return}
+ // A real pen stroke takes precedence over a resting finger.
+ if(fingerScroll){if(e.pointerType==='touch')return;endFingerScroll()}
+ e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch{}drawing={date:selected,pointer:e.pointerId,stroke:{tool,color:$('inkColor').value,width:Number($('inkWidth').value)/canvas.getBoundingClientRect().width,points:[point(e)]}};drawCanvas()
+});
+canvas.addEventListener('pointermove',e=>{
+ if(fingerScroll?.pointer===e.pointerId){e.preventDefault();const dy=fingerScroll.y-e.clientY;fingerScroll.y=e.clientY;if(Number.isFinite(dy)&&dy)window.scrollBy(0,dy);return}
+ if(!drawing||drawing.pointer!==e.pointerId)return;e.preventDefault();const es=e.getCoalescedEvents?.()||[e];for(const v of es.length?es:[e])drawing.stroke.points.push(point(v));drawCanvas()
+});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(fingerScroll?.pointer===e.pointerId)endFingerScroll();if(drawing&&drawing.pointer===e.pointerId)finishInk()});
+function jumpJournal(id){endFingerScroll();if(drawing)finishInk();$(id).scrollIntoView({block:'start',behavior:'auto'})}
 function setTool(t){tool=t;for(const [id,name] of [['pen','pen'],['eraser','eraser']]){$(id).classList.toggle('selected',t===name);$(id).setAttribute('aria-pressed',String(t===name))}}
 function connectState(){const active=googleConnected();$('googleDot').classList.toggle('connected',active);$('googleLabel').textContent=active?'Google接続中':Object.keys(googleCache).length?'Google未接続':'Google連携';$('refresh').disabled=!active;googleCacheStatus()}
 function expireToken(){token='';expires=0;fetchedRange='';fetchSequence++;$('refresh').textContent='↻ 同期';connectState();renderCalendar();renderAgenda()}
@@ -132,14 +147,14 @@ function wire(){
  $('prev').onclick=()=>select(view==='month'?shiftMonth(selected,-1):add(selected,view==='week'?-7:-1));$('next').onclick=()=>select(view==='month'?shiftMonth(selected,1):add(selected,view==='week'?7:1));$('today').onclick=()=>select(todayKey());
  document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('active',x===b));renderCalendar();refreshIfNeeded()});
  $('newEvent').onclick=()=>openEvent();$('eventForm').onsubmit=submitEvent;$('eventDest').onchange=updateDest;$('allDay').onchange=updateTimes;$('startDate').onchange=()=>{if($('endDate').value<$('startDate').value)$('endDate').value=$('startDate').value};$('deleteEvent').onclick=deleteEvent;
- $('pen').onclick=()=>setTool('pen');$('eraser').onclick=()=>setTool('eraser');$('finger').onchange=()=>canvas.classList.toggle('finger',$('finger').checked);$('undo').onclick=()=>{getDay().strokes.pop();saveDay().catch(()=>{});drawCanvas();renderCalendar()};$('clearInk').onclick=()=>{if(confirm('この日の手書き・スケッチをすべて消しますか？')){getDay().strokes=[];saveDay().catch(()=>{});drawCanvas();renderCalendar()}};
+ $('pen').onclick=()=>setTool('pen');$('eraser').onclick=()=>setTool('eraser');$('finger').onchange=updateInkMode;updateInkMode();$('jumpInk').onclick=()=>jumpJournal('inkSection');$('jumpPhotos').onclick=()=>jumpJournal('photoSection');$('jumpLinks').onclick=()=>jumpJournal('linkSection');$('undo').onclick=()=>{getDay().strokes.pop();saveDay().catch(()=>{});drawCanvas();renderCalendar()};$('clearInk').onclick=()=>{if(confirm('この日の手書き・スケッチをすべて消しますか？')){getDay().strokes=[];saveDay().catch(()=>{});drawCanvas();renderCalendar()}};
  $('attachBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const fs=[...$('fileInput').files],s=selected;$('fileInput').value='';attachFiles(fs,s)};
  $('linkBtn').onclick=addLink;$('printBtn').onclick=printJournal;$('settingsBtn').onclick=openSettings;$('googleBtn').onclick=openSettings;$('connect').onclick=connectGoogle;$('disconnect').onclick=()=>{if(googleBusy)return;if(!confirm('Googleカレンダーの接続を解除し、この端末のGoogle予定の保存コピーを消去します。Googleカレンダー本体と手帳内データは残ります。'))return;clearGoogleCache();expireToken();notice('Googleの接続を解除し、端末のGoogle予定コピーを消去しました。手帳内データは残っています。')};$('refresh').onclick=()=>refreshGoogle(true);
  $('backup').onclick=()=>downloadJSON(true);$('lightBackup').onclick=()=>downloadJSON(false);$('previewDialog').addEventListener('close',()=>{if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';$('previewContent').replaceChildren()});$('restore').onclick=()=>$('restoreInput').click();$('restoreInput').onchange=()=>{const f=$('restoreInput').files[0];$('restoreInput').value='';if(f)restoreBackup(f)};
  $('searchBtn').onclick=()=>{$('searchDialog').showModal();search()};$('searchTerm').oninput=search;
  document.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>$(x.dataset.close).close());
  $('eventDialog').addEventListener('cancel',e=>{if($('saveEvent').disabled)e.preventDefault()});
- window.addEventListener('pagehide',()=>{if(drawing)finishInk();flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else{if(token&&Date.now()>=expires){expireToken();notice('Google接続期限が切れました。再接続してください。',true)}else refreshGoogle()}});setInterval(()=>{if(token&&Date.now()>=expires){expireToken();notice('Google接続期限が切れました。再接続してください。',true)}else if(token&&!document.hidden)refreshGoogle()},300000);
+ window.addEventListener('pagehide',()=>{endFingerScroll();if(drawing)finishInk();flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else{if(token&&Date.now()>=expires){expireToken();notice('Google接続期限が切れました。再接続してください。',true)}else refreshGoogle()}});setInterval(()=>{if(token&&Date.now()>=expires){expireToken();notice('Google接続期限が切れました。再接続してください。',true)}else if(token&&!document.hidden)refreshGoogle()},300000);
  resizeObserver=new ResizeObserver(resizeInk);resizeObserver.observe(canvas);
 }
 (async()=>{try{db=await openDB();await loadAll();status('端末に保存済み')}catch(e){status('保存領域エラー');notice('端末の保存領域を利用できません。保存できないため、ブラウザの設定を確認してください。',true)}loadGoogleCache();wire();renderAll();resizeInk();connectState();window.plannerReady=true;window.plannerCloud?.ready();window.plannerThumbs?.ready();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});})();

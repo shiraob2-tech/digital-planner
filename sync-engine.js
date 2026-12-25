@@ -2,7 +2,7 @@
 // R7: multi-value registers. A version supersedes only versions it has observed.
 // Replica files contain no OAuth tokens or original photo/PDF bytes.
 window.plannerMerge=(()=>{
- const FIELDS=['strokes','attachments','links','linked'], LIMIT=32*1024*1024;
+ const FIELDS=['strokes','attachments','links','linked','todos'], LIMIT=32*1024*1024;
  const actorOK=a=>typeof a==='string'&&/^[0-9a-f]{32}$/.test(a);
  const canonical=v=>v===null?'null':Array.isArray(v)?'['+v.map(canonical).join(',')+']':typeof v==='object'?'{' + Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
  const eq=(a,b)=>canonical(a)===canonical(b);
@@ -20,7 +20,7 @@ window.plannerMerge=(()=>{
     const v={...core,id,inkOrder:Number.isFinite(raw.inkOrder)?raw.inkOrder:i+1};
     const key=k('day',date,'strokes',id);if(key in out&&!eq(out[key],v))throw Error('筆跡IDが重複しています。');out[key]=v;
    }
-   for(const f of FIELDS.slice(1))for(const v of d[f]){const key=k('day',date,f,v.id);if(key in out&&!eq(out[key],v))throw Error('同じIDの異なる資料があります。');out[key]=v}
+   for(const f of FIELDS.slice(1))for(const v of (d[f]||[])){const key=k('day',date,f,v.id);if(key in out&&!eq(out[key],v))throw Error('同じIDの異なる資料があります。');out[key]=v}
   }
   return out
  }
@@ -50,7 +50,7 @@ window.plannerMerge=(()=>{
  function resolve(s,key,signature,value){const rows=s.cells[key]||[];if(signature!==canonical(rows)||groups(rows).length<2)throw Error('競合の内容が変わりました。最新の候補を確認してください。');if(!groups(rows).some(g=>eq(g[0].value,value)))throw Error('競合の選択内容が不正です。');update(s,key,value,rows)}
  function materialize(cells){
   const days={},localEvents=[];
-  for(const [key,rows] of Object.entries(cells)){const v=winner(rows);if(v===null)continue;const p=JSON.parse(key);if(p[0]==='event'){localEvents.push(v);continue}const d=days[p[1]]||(days[p[1]]={memo:'',strokes:[],attachments:[],links:[],linked:[]});if(p[2]==='memo')d.memo=v;else d[p[2]].push(v)}
+  for(const [key,rows] of Object.entries(cells)){const v=winner(rows);if(v===null)continue;const p=JSON.parse(key);if(p[0]==='event'){localEvents.push(v);continue}const d=days[p[1]]||(days[p[1]]=initialDay());if(p[2]==='memo')d.memo=v;else d[p[2]].push(v)}
   for(const d of Object.values(days))d.strokes.sort((a,b)=>a.inkOrder-b.inkOrder||a.id.localeCompare(b.id));
   return {format:'digital-planner-r1',version:3,days,localEvents}
  }
@@ -66,7 +66,7 @@ window.plannerMerge=(()=>{
     if(r.value===null)continue;const v=r.value;
     if(event){if(!validateEvent(v)||v.id!==parts[1])throw Error('同期予定が不正です。')}
     else if(parts[2]==='memo'){if(!str(v))throw Error('同期メモが不正です。')}
-    else{if(!v||v.id!==parts[3])throw Error('同期データのIDが不正です。');if(parts[2]==='strokes'&&(!Number.isFinite(v.inkOrder)||v.inkOrder<0))throw Error('筆跡順序が不正です。');if(parts[2]==='attachments'&&(v.storage!=='drive'||v.cloudKey!==binding||v.data!==undefined))throw Error('同期資料の保存先が異なります。');const d={memo:'',strokes:[],attachments:[],links:[],linked:[]};d[parts[2]].push(v);validateBackup({format:'digital-planner-r1',version:3,days:{[parts[1]]:d},localEvents:[]})}
+    else{if(!v||v.id!==parts[3])throw Error('同期データのIDが不正です。');if(parts[2]==='strokes'&&(!Number.isFinite(v.inkOrder)||v.inkOrder<0))throw Error('筆跡順序が不正です。');if(parts[2]==='attachments'&&(v.storage!=='drive'||v.cloudKey!==binding||v.data!==undefined))throw Error('同期資料の保存先が異なります。');const d=initialDay();d[parts[2]].push(v);validateBackup({format:'digital-planner-r1',version:3,days:{[parts[1]]:d},localEvents:[]})}
    }
    mergeCell(rows,[]);
   }

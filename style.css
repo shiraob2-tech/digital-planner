@@ -49,3 +49,24 @@
 #itemDescText{min-height:150px;resize:vertical}
 @media(pointer:coarse){.attachment .item-desc-btn,.link-row .item-desc-btn{min-height:44px}}
 @media print{.item-desc-btn{display:none!important}.item-description{display:block;overflow:visible;-webkit-line-clamp:unset;white-space:pre-wrap;font-size:10px}.link-row{break-inside:avoid}}
+
+/* R10: dated task list and the unfinished-task index. */
+#todoSection{scroll-margin-top:14px}
+.todo-heading h3{margin-bottom:7px}.todo-heading .button{margin-bottom:7px}
+.todo-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-bottom:9px}
+#todoCount{font-size:12px;color:var(--muted)}
+.todo-list{border-top:1px solid var(--line)}
+.todo-list:empty{border:0}
+.todo-item{display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:9px 0;min-width:0;break-inside:avoid}
+.todo-check{display:flex;align-items:flex-start;gap:9px;min-width:0;flex:1;cursor:pointer;padding:6px 0;font-size:14px}
+.todo-check input{width:20px;height:20px;flex:none;accent-color:var(--teal);margin:0}
+.todo-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.todo-done .todo-text{text-decoration:line-through;color:var(--muted)}
+.todo-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.todo-print-status{display:none}
+.todo-date{margin:0 0 14px}
+.todo-overview-date{background:#eef3ed;padding:8px 10px;font-size:13px;font-weight:600;margin:12px 0 3px;border-radius:5px}
+.todo-overview-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;width:100%;padding:12px 8px;min-height:44px}
+.todo-overview-text{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.todo-overview-row .chev{flex-shrink:0;color:var(--muted)}
+@media(max-width:390px){.todo-item{gap:6px;flex-wrap:wrap}.todo-check{flex:1 1 100%}.todo-actions{margin-left:auto}}
+@media(pointer:coarse){.todo-actions .button,#todoOverview,#todoAdd{min-height:44px}.todo-check{min-height:44px;align-items:center}}
+@media print{.todo-print-status{display:inline;font-size:14px;line-height:1.3}.todo-item{padding:4px 0;gap:6px;flex-wrap:nowrap}.todo-check{padding:0;flex:1;font-size:11px}.todo-actions{display:none!important}#todoSection{break-inside:auto}}

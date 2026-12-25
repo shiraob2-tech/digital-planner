@@ -6,15 +6,15 @@
  const enabled=()=>pref.enabled===true;
  function remember(){localStorage.setItem(PREF,JSON.stringify(pref))}
  function allowed(){return enabled()&&cloud()?.syncAllowed()&&cloud().syncBinding()===pref.binding}
- function busyEditing(){const a=document.activeElement;return !!(appMutationCount||drawing||fingerScroll||$('eventDialog').open||$('previewDialog').open||$('itemDescDialog').open||$('searchDialog').open||(a?.closest?.('.workspace')&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName)))}
+ function busyEditing(){const a=document.activeElement;return !!(appMutationCount||drawing||fingerScroll||$('eventDialog').open||$('previewDialog').open||$('itemDescDialog').open||$('todoDialog').open||$('todoOverviewDialog').open||$('searchDialog').open||(a?.closest?.('.workspace')&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName)))}
  function say(s,w=false){message=s;warn=w;view()}
- function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n場所：'+v.location:'')+(v.description?'\n説明：'+v.description:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return (v.name||v.title||v.url||'記録')+(v.description?'\n説明：'+v.description:'')}
+ function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='todos')return (v.done?'完了：':'未完了：')+v.text;if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n場所：'+v.location:'')+(v.description?'\n説明：'+v.description:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return (v.name||v.title||v.url||'記録')+(v.description?'\n説明：'+v.description:'')}
  function conflictList(){
   const list=$('syncConflicts');if(!list)return;
   const conflicts=engine.conflicts(r7State),sig=JSON.stringify([enabled(),allowed(),running,conflicts]);if(sig===conflictSig)return;conflictSig=sig;list.replaceChildren();if(!conflicts.length)return;
   list.append(el('p','sync-warning','同じ記録の変更が '+conflicts.length+' 件競合しています。両方を保持しています。採用する内容を選んでください。'));
   for(const [key,rows] of conflicts){
-   const p=JSON.parse(key),field=p[0]==='event'?'event':p[2],title=({event:'手帳の予定',memo:'メモ・日記',strokes:'筆跡',attachments:'写真・資料',links:'Webリンク',linked:'予定メモ'})[field];
+   const p=JSON.parse(key),field=p[0]==='event'?'event':p[2],title=({event:'手帳の予定',memo:'メモ・日記',strokes:'筆跡',attachments:'写真・資料',links:'Webリンク',linked:'予定メモ',todos:'ToDo'})[field];
    const card=el('div','sync-conflict');card.append(el('strong','',(p[0]==='event'?'':p[1]+'　')+title));
    const signature=engine.canonical(rows);
    for(const [i,g] of engine.groups(rows).entries()){const val=g[0].value;const section=el('div','sync-choice');section.append(el('small','',(i===0?'現在表示中':'別の変更')+' ／ '+new Date(g[0].at).toLocaleString('ja-JP')),el('pre','',short(val,field)));
@@ -95,7 +95,7 @@
  async function toggle(on){
   if(running)return;
   if(on){if(!cloud()?.syncAllowed()||!cloud().isActive()){say('先にGoogle Driveを保存先に設定して接続してください。',true);return}
-   if(!confirm('端末間自動同期を開始します。同じGoogleアカウント・OAuthクライアントIDで接続したR7端末の記録を統合します。各端末の完全バックアップは保存しましたか？ 初回は同期前の軽量コピーもDriveに残します。')){view();return}
+   if(!confirm('端末間自動同期を開始します。同じGoogleアカウント・OAuthクライアントIDで接続したR10端末の記録を統合します。各端末の完全バックアップは保存しましたか？ 初回は同期前の軽量コピーもDriveに残します。')){view();return}
    pref={enabled:true,binding:cloud().syncBinding()};remember();view();run(true)
   }else{
    if(!confirm('この端末の自動同期を停止します。端末の記録やGoogle Drive上の同期データは消去しません。')){view();return}

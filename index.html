@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f3ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>デジタル手帳 R9</title>
+<title>デジタル手帳 R10</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=r9">
-<script src="app.js?v=r9" defer></script>
-<script src="cloud.js?v=r9" defer></script>
-<script src="thumbnails.js?v=r9" defer></script>
-<script src="sync-engine.js?v=r9" defer></script>
-<script src="sync.js?v=r9" defer></script>
+<link rel="stylesheet" href="style.css?v=r10">
+<script src="app.js?v=r10" defer></script>
+<script src="cloud.js?v=r10" defer></script>
+<script src="thumbnails.js?v=r10" defer></script>
+<script src="sync-engine.js?v=r10" defer></script>
+<script src="sync.js?v=r10" defer></script>
 </head>
 <body>
 <header class="top">
- <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R9</span></div></div>
+ <div class="brand"><span class="brandmark" aria-hidden="true">▤</span><div><h1>デジタル手帳</h1><span class="version">R10</span></div></div>
  <div class="topactions"><span id="saveState" class="savestate" role="status">読み込み中…</span><button id="syncMini" type="button" class="button small outline sync-mini" hidden>同期</button><button id="googleBtn" class="button outline"><span class="dot" id="googleDot"></span><span id="googleLabel">Google連携</span></button><button id="settingsBtn" class="button icon" aria-label="設定">⚙</button></div>
 </header>
 <div id="notice" role="status" hidden></div>
@@ -35,7 +35,12 @@
  <section class="journal panel">
   <div class="panel-top"><div><h2>手帳のページ</h2></div><div class="private-tag" id="storageBadge"><span>●</span> 端末内保存</div></div>
   <div class="day-heading"><div class="day-circle" id="dayNumber"></div><div><h3 id="journalDate"></h3><div class="muted" id="journalWeek"></div></div><button id="printBtn" class="button small">印刷</button></div>
-  <nav class="journal-nav" aria-label="手帳の項目へ移動"><button type="button" class="button small outline" id="jumpInk">手書きへ</button><button type="button" class="button small outline" id="jumpPhotos">写真・資料へ ↓</button><button type="button" class="button small outline" id="jumpLinks">Webリンクへ ↓</button></nav>
+  <nav class="journal-nav" aria-label="手帳の項目へ移動"><button type="button" class="button small outline" id="jumpTodo">ToDoへ</button><button type="button" class="button small outline" id="jumpInk">手書きへ</button><button type="button" class="button small outline" id="jumpPhotos">写真・資料へ ↓</button><button type="button" class="button small outline" id="jumpLinks">Webリンクへ ↓</button></nav>
+  <div class="journal-section" id="todoSection">
+   <div class="section-title todo-heading"><h3>ToDoリスト</h3><button type="button" id="todoAdd" class="button small primary">＋ タスク</button></div>
+   <div class="todo-summary"><span id="todoCount" role="status">0件</span><button type="button" id="todoOverview" class="button small outline">未完了一覧</button></div>
+   <div id="todoList" class="todo-list"></div>
+  </div>
   <div class="journal-section">
    <label for="memo" class="section-label">メモ・日記</label><textarea id="memo" placeholder="今日の出来事、思いついたこと、覚えておきたいこと…" spellcheck="true"></textarea>
    <div id="linkedNotes"></div>
@@ -58,7 +63,7 @@
   <div class="journal-section" id="linkSection">
    <div class="section-title"><h3>Webリンク</h3><button class="button small" id="linkBtn">＋ リンク</button></div><div id="links"></div>
   </div>
-  <p class="footerhint" id="storageFooter">このページのメモ・筆跡・添付資料は Googleカレンダーに送信されません。</p>
+  <p class="footerhint" id="storageFooter">このページのToDo・メモ・筆跡・添付資料は Googleカレンダーに送信されません。</p>
  </section>
 </main>
 <dialog id="eventDialog">
@@ -97,12 +102,12 @@
  </section>
  <section class="setting-block" id="syncSection"><h3>端末間の自動同期</h3>
  <label class="checkrow"><input id="syncEnabled" type="checkbox"> 自動同期を有効にする</label>
- <p class="muted">Google Drive優先保存を選択し、すべての端末で同じGoogleアカウントとOAuthクライアントIDを使います。接続中は起動時、変更後、約5分ごとに同期します。アプリを閉じている間は同期しません。</p>
+ <p class="muted">Google Drive優先保存を選択し、すべての端末をR10に更新して、同じGoogleアカウントとOAuthクライアントIDを使います。接続中は起動時、変更後、約5分ごとに同期します。アプリを閉じている間は同期しません。</p>
  <p id="syncStatus" role="status">自動同期オフ</p><button id="syncNow" class="button outline" type="button" disabled>今すぐ同期</button>
  <div id="syncConflicts"></div><p class="muted">初回は各端末の完全バックアップをご用意ください。同期中は手動読込・保存先変更を停止します。別々の端末で同じ記録を変更した場合は候補を保持します。</p>
  </section>
- <section class="setting-block"><h3>手帳データのバックアップ</h3><p>手帳の予定、メモ、筆跡、写真・資料のバックアップを保存できます。Google予定はGoogle側で管理されます。</p><div class="row"><button id="backup" class="button outline">完全バックアップ</button><button id="lightBackup" class="button outline" type="button">軽量バックアップ</button><button id="restore" class="button outline">バックアップを復元</button><input id="restoreInput" type="file" accept=".json,application/json" hidden></div><p>復元は現在の手帳データを置き換えます。事前にバックアップを保存してください。</p></section>
- <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R9はGoogle Driveによる端末間自動同期に対応します。手動で読込・復元するときは自動同期をオフにしてください。</p></section>
+ <section class="setting-block"><h3>手帳データのバックアップ</h3><p>手帳の予定、ToDo、メモ、筆跡、写真・資料のバックアップを保存できます。Google予定はGoogle側で管理されます。</p><div class="row"><button id="backup" class="button outline">完全バックアップ</button><button id="lightBackup" class="button outline" type="button">軽量バックアップ</button><button id="restore" class="button outline">バックアップを復元</button><input id="restoreInput" type="file" accept=".json,application/json" hidden></div><p>復元は現在の手帳データを置き換えます。事前にバックアップを保存してください。</p></section>
+ <section class="setting-block"><h3>保存について</h3><p>閲覧データやサイトデータを消去すると手帳が失われる場合があります。定期的にバックアップしてください。R10はGoogle Driveによる端末間自動同期に対応します。手動で読込・復元するときは自動同期をオフにしてください。</p></section>
 </dialog>
 <dialog id="previewDialog"><div class="dialog-heading"><h2 id="previewTitle">添付資料</h2><button class="button icon" data-close="previewDialog" aria-label="閉じる">×</button></div><div id="previewDescription" class="preview-description" hidden></div><div id="previewContent"></div><div class="dialog-actions"><a id="previewDownload" class="button outline" download>ファイルを保存</a></div></dialog>
 <dialog id="itemDescDialog">
@@ -115,8 +120,22 @@
   <div class="dialog-actions"><button type="button" data-close="itemDescDialog" class="button">キャンセル</button><button type="submit" class="button primary" id="itemDescSave">保存</button></div>
  </form>
 </dialog>
-<dialog id="searchDialog">
- <div class="dialog-heading"><h2>手帳を検索</h2><button class="button icon" data-close="searchDialog" aria-label="閉じる">×</button></div><input id="searchTerm" type="search" placeholder="メモ・予定名・写真やリンクの説明"><div id="searchResults"></div>
+<dialog id="todoDialog">
+ <form id="todoForm">
+  <div class="dialog-heading"><h2 id="todoTitle">タスクを追加</h2><button type="button" data-close="todoDialog" class="button icon" aria-label="閉じる">×</button></div>
+  <p id="todoDate" class="muted todo-date"></p>
+  <label>内容<textarea id="todoText" rows="3" maxlength="500" required placeholder="例：資料を準備する"></textarea></label>
+  <div class="error" id="todoError" role="alert"></div>
+  <div class="dialog-actions"><button type="button" data-close="todoDialog" class="button">キャンセル</button><button type="submit" class="button primary" id="todoSave">保存</button></div>
+ </form>
 </dialog>
-<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R9</span></footer>
+<dialog id="todoOverviewDialog">
+ <div class="dialog-heading"><h2>未完了のToDoリスト</h2><button type="button" data-close="todoOverviewDialog" class="button icon" aria-label="閉じる">×</button></div>
+ <p id="todoOverviewCount" class="muted todo-date"></p>
+ <div id="todoOverviewList"></div>
+</dialog>
+<dialog id="searchDialog">
+ <div class="dialog-heading"><h2>手帳を検索</h2><button class="button icon" data-close="searchDialog" aria-label="閉じる">×</button></div><input id="searchTerm" type="search" placeholder="メモ・予定名・ToDo・写真やリンクの説明"><div id="searchResults"></div>
+</dialog>
+<footer class="bottom"><button id="searchBtn" class="button text">⌕ 手帳内検索</button><span>デジタル手帳 R10</span></footer>
 </body></html>

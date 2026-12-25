@@ -14,7 +14,7 @@ const midnight=s=>new Date(s+'T00:00:00').toISOString();
 const localTime=s=>{const d=new Date(s);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const localDate=s=>key(new Date(s));
 const asISO=(d,t)=>new Date(d+'T'+t+':00').toISOString();
-const initialDay=()=>({memo:'',strokes:[],attachments:[],links:[],linked:[]});
+const initialDay=()=>({memo:'',strokes:[],attachments:[],links:[],linked:[],todos:[]});
 let selected=todayKey(),view='month',days={},localEvents=[],googleEvents=[],db,token='',expires=0,fetchSequence=0,fetchedRange='',googleBusy=false,edit=null,pendingCreateId='',tool='pen',drawing=null,resizeObserver,saveQueue=Promise.resolve(),saveFailed=false,writeCount=0;
 let r7State=null,appMutationCount=0,syncApplying=false;
 let clientId=localStorage.getItem('digitalPlannerClientId')||'';
@@ -22,7 +22,7 @@ let memoTimers=new Map(),gisPromise=null;
 const API='https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const notice=(msg,warn=false)=>{const n=$('notice');n.textContent=msg;n.hidden=!msg;n.className=warn?'warn':''};
 const status=msg=>{$('saveState').textContent=msg};
-function hasNotes(d){return !!(d&&(d.memo?.trim()||d.strokes?.length||d.attachments?.length||d.links?.length||d.linked?.length))}
+function hasNotes(d){return !!(d&&(d.memo?.trim()||d.strokes?.length||d.attachments?.length||d.links?.length||d.linked?.length||d.todos?.length))}
 function getDay(s=selected){return days[s]||(days[s]=initialDay())}
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('digital-planner-r1',1);req.onupgradeneeded=()=>req.result.createObjectStore('data');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function txWrite(items,replace=false){return new Promise((resolve,reject)=>{let tx=db.transaction('data','readwrite'),st=tx.objectStore('data');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('保存中断'));if(replace)st.clear();for(const [k,v] of items)st.put(v,k)})}
@@ -98,8 +98,75 @@ function select(s){if(!validDate(s))return;if(drawing)finishInk();flush();select
 function validDate(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(date(s).valueOf())&&key(date(s))===s}
 function refreshIfNeeded(){if(googleConnected()&&fetchedRange!==syncRange().join('/'))refreshGoogle()}
 function linkedEntry(e){for(const [s,d] of Object.entries(days)){const n=d.linked?.find(x=>x.source===e.source&&x.eventId===e.id);if(n)return {s,n}}return null}
-function renderJournal(){const d=getDay();$('memo').value=d.memo;renderLinked();renderAttachments();renderLinks();drawCanvas()}
+function renderJournal(){const d=getDay();$('memo').value=d.memo;renderTodos();renderLinked();renderAttachments();renderLinks();drawCanvas()}
 function renderLinked(){const wrap=$('linkedNotes');wrap.replaceChildren();for(const n of getDay().linked){const box=el('div','linked-note');const label=el('strong','',n.title);const tx=el('textarea');tx.rows=2;tx.value=n.text||'';tx.placeholder='予定に関連する手帳メモ';const s=selected;tx.addEventListener('input',()=>{n.text=tx.value;autosave(s)});tx.addEventListener('change',()=>saveDay(s).catch(()=>{}));const print=el('p','print-memo',n.text||'');tx.addEventListener('input',()=>print.textContent=tx.value);const del=el('button','button small danger','メモを削除');del.type='button';del.onclick=()=>{if(confirm('手帳の関連メモだけを削除します。Google予定は削除しません。')){getDay(s).linked=getDay(s).linked.filter(x=>x.id!==n.id);saveDay(s).catch(()=>{});renderLinked();renderCalendar()}};box.append(el('small','','予定関連メモ（手帳内のみ）'),label,tx,print,del);wrap.append(box)}}
+// R10: a task belongs to its calendar day and is synced as an independent record.
+const TODO_LIMIT=500;
+let todoTarget=null,todoBusy=false;
+function todoItems(s=selected){return days[s]?.todos||[]}
+function sortTodos(list){return [...list].sort((a,b)=>Number(a.done)-Number(b.done)||a.createdAt-b.createdAt||a.id.localeCompare(b.id))}
+function incompleteTodos(){return Object.keys(days).sort().flatMap(s=>sortTodos(todoItems(s)).filter(t=>!t.done).map(t=>({date:s,task:t})))}
+function renderTodos(){
+ const wrap=$('todoList'),list=sortTodos(todoItems()),s=selected,done=list.filter(t=>t.done).length;
+ $('todoCount').textContent=list.length?'完了 '+done+' / '+list.length+'件 ・ 未完了 '+(list.length-done)+'件':'まだタスクはありません';
+ $('todoOverview').textContent='未完了一覧（'+incompleteTodos().length+'）';
+ wrap.replaceChildren();
+ for(const t of list){
+  const row=el('div','todo-item'+(t.done?' todo-done':'')),label=el('label','todo-check'),check=el('input'),text=el('span','todo-text',t.text);
+  check.type='checkbox';check.checked=t.done;check.disabled=todoBusy;check.setAttribute('aria-label',t.text+'の完了');check.onchange=()=>toggleTodo(s,t.id,check.checked);
+  label.append(check,text);
+  const print=el('span','todo-print-status',t.done?'☑':'☐');
+  const actions=el('div','todo-actions'),edit=el('button','button small','編集'),del=el('button','button small danger','削除');
+  edit.type=del.type='button';edit.disabled=del.disabled=todoBusy;edit.setAttribute('aria-label',t.text+'を編集');del.setAttribute('aria-label',t.text+'を削除');
+  edit.onclick=()=>openTodo(s,t.id);del.onclick=()=>deleteTodo(s,t.id);
+  actions.append(edit,del);row.append(print,label,actions);wrap.append(row)
+ }
+ $('todoAdd').disabled=todoBusy;
+}
+function renderTodoOverview(){
+ const wrap=$('todoOverviewList'),items=incompleteTodos(),today=todayKey();wrap.replaceChildren();
+ $('todoOverviewCount').textContent=items.length?items.length+'件 ・ 今日より前の未完了 '+items.filter(x=>x.date<today).length+'件':'未完了のタスクはありません。';
+ let last='';
+ for(const {date:s,task:t} of items){
+  if(last!==s){const head=el('div','todo-overview-date',jp(s)+'（'+weekday(s)+'）'+(s<today?' ・ 過去の未完了':s===today?' ・ 今日':''));wrap.append(head);last=s}
+  const row=el('button','todo-overview-row');row.type='button';row.append(el('span','todo-overview-text',t.text),el('span','chev','›'));row.onclick=()=>{$('todoOverviewDialog').close();select(s);jumpJournal('todoSection')};wrap.append(row)
+ }
+}
+function openTodo(s=selected,id=null){
+ if(todoBusy||syncApplying)return;const t=id?todoItems(s).find(t=>t.id===id):null;if(id&&!t)return;
+ todoTarget={date:s,id};$('todoTitle').textContent=t?'タスクを編集':'タスクを追加';$('todoDate').textContent=jp(s)+'（'+weekday(s)+'）';
+ $('todoText').value=t?.text||'';$('todoError').textContent='';$('todoSave').disabled=false;$('todoDialog').showModal()
+}
+function setTodoBusy(b){todoBusy=b;$('todoSave').disabled=b;$('todoText').disabled=b;$('todoAdd').disabled=b;for(const x of $('todoDialog').querySelectorAll('[data-close]'))x.disabled=b;for(const x of $('todoList').querySelectorAll('button,input'))x.disabled=b}
+async function commitTodos(s,next){
+ if(todoBusy||syncApplying)throw Error('別の保存処理中です。もう一度お試しください。');
+ const d=getDay(s),before=d.todos;setTodoBusy(true);d.todos=next;
+ try{await saveDay(s)}
+ catch(e){if(before===undefined)delete d.todos;else d.todos=before;throw e}
+ finally{setTodoBusy(false);renderTodos();renderCalendar()}
+}
+async function saveTodoImpl(){
+ const target=todoTarget;if(!target||todoBusy)return;const error=$('todoError'),value=$('todoText').value.trim();error.textContent='';
+ if(!value||value.length>TODO_LIMIT){error.textContent='タスクの内容を1〜500文字で入力してください。';return}
+ const list=todoItems(target.date),old=target.id?list.find(t=>t.id===target.id):null;
+ if(target.id&&!old){error.textContent='タスクが見つかりません。いったん閉じてください。';return}
+ const next=old?list.map(t=>t.id===old.id?{...t,text:value}:t):[...list,{id:uid(),text:value,done:false,createdAt:Date.now()}];
+ try{await commitTodos(target.date,next);$('todoDialog').close();notice('タスクを保存しました。')}
+ catch(e){error.textContent='タスクを保存できませんでした：'+e.message}
+}
+function saveTodo(e){e?.preventDefault();return runMutation(saveTodoImpl,[])}
+async function toggleTodoImpl(s,id,done){
+ const list=todoItems(s);if(!list.some(t=>t.id===id)||todoBusy){renderTodos();return}
+ try{await commitTodos(s,list.map(t=>t.id===id?{...t,done:!!done}:t))}
+ catch(e){notice('完了状態を保存できませんでした：'+e.message,true)}
+}
+function toggleTodo(...a){return runMutation(toggleTodoImpl,a)}
+async function deleteTodoImpl(s,id){
+ const list=todoItems(s);if(todoBusy||!list.some(t=>t.id===id)||!confirm('このタスクを削除しますか？'))return;
+ try{await commitTodos(s,list.filter(t=>t.id!==id));notice('タスクを削除しました。')}
+ catch(e){notice('タスクを削除できませんでした：'+e.message,true)}
+}
+function deleteTodo(...a){return runMutation(deleteTodoImpl,a)}
 // R9: descriptions are part of the existing attachment/link records, not separate files.
 const ITEM_DESCRIPTION_LIMIT=10000;
 let itemDescriptionTarget=null;
@@ -187,9 +254,10 @@ function saveJSON(obj,suffix=''){const a=el('a'),url=URL.createObjectURL(new Blo
 async function downloadJSON(full=true){try{await flush();let obj=plannerSnapshot();if(full){const refs=Object.values(obj.days).flatMap(d=>d.attachments).filter(f=>f.storage==='onedrive'||f.storage==='drive');if(refs.length){if(!confirm('クラウドの添付資料 '+refs.length+' 件を読み込んで完全バックアップを作成します。容量が多い場合はPCでの実行をおすすめします。続行しますか？'))return;status('バックアップ作成中…');for(const f of refs){const blob=await attachmentToBlob(f);f.data=await readFile(blob);delete f.storage;delete f.cloudKey;delete f.itemId;delete f.size}}}saveJSON(obj,full?'':'-light');notice((full?'完全':'軽量')+'バックアップのダウンロードを開始しました。');status('端末に保存済み')}catch(e){notice('バックアップに失敗しました：'+e.message,true);alert('バックアップを作成できません：'+e.message)}}
 const str=(v,n=1000000)=>typeof v==='string'&&v.length<=n;
 function validateEvent(e){return e&&str(e.id,300)&&str(e.summary,250)&&str(e.location,500)&&(e.description===undefined||str(e.description))&&((validDate(e.start?.date)&&validDate(e.end?.date)&&e.start.date<e.end.date)||(str(e.start?.dateTime,60)&&str(e.end?.dateTime,60)&&Number.isFinite(Date.parse(e.start.dateTime))&&Number.isFinite(Date.parse(e.end.dateTime))&&Date.parse(e.start.dateTime)<Date.parse(e.end.dateTime)))}
-function validateBackup(o){if(o?.format!=='digital-planner-r1'||![1,2,3].includes(o.version)||!o.days||typeof o.days!=='object'||Array.isArray(o.days)||!Array.isArray(o.localEvents)||!o.localEvents.every(validateEvent))throw Error('このアプリの正常なバックアップではありません。');for(const [s,d] of Object.entries(o.days)){if(!validDate(s)||!d||!str(d.memo)||!Array.isArray(d.strokes)||!Array.isArray(d.attachments)||!Array.isArray(d.links)||!Array.isArray(d.linked))throw Error('手帳ページの形式が不正です。');for(const t of d.strokes){if(!t||!['pen','eraser'].includes(t.tool)||!/^#[0-9a-f]{6}$/i.test(t.color)||typeof t.width!=='number'||t.width<=0||t.width>1||!Array.isArray(t.points)||!t.points.every(p=>p&&[p.x,p.y,p.p].every(v=>typeof v==='number'&&v>=0&&v<=1)))throw Error('筆跡データが不正です。')}for(const f of d.attachments){if(!f||!str(f.id,300)||!str(f.name,500)||(f.description!==undefined&&!str(f.description,ITEM_DESCRIPTION_LIMIT))||!supportedTypes.includes(f.type)||!(validDataURL(f.data,f.type)||(((o.version>=2&&f.storage==='onedrive')||(o.version===3&&f.storage==='drive'))&&str(f.cloudKey,1000)&&str(f.itemId,1000)&&Number.isSafeInteger(f.size)&&f.size>=0&&f.size<=10*1024*1024)))throw Error('添付資料の形式が不正です。')}for(const l of d.links){if(!l||!str(l.id,300)||!safeURL(l.url)||!str(l.title,300)||(l.description!==undefined&&!str(l.description,ITEM_DESCRIPTION_LIMIT)))throw Error('リンクデータが不正です。')}for(const n of d.linked){if(!n||!str(n.id,300)||!str(n.eventId,300)||!str(n.title,500)||!str(n.text)||!['local','google'].includes(n.source))throw Error('予定メモの形式が不正です。')}}return o}
+function validateTodo(t){return !!(t&&str(t.id,300)&&t.id.length>0&&str(t.text,TODO_LIMIT)&&t.text.trim()&&typeof t.done==='boolean'&&Number.isSafeInteger(t.createdAt)&&t.createdAt>=0)}
+function validateBackup(o){if(o?.format!=='digital-planner-r1'||![1,2,3].includes(o.version)||!o.days||typeof o.days!=='object'||Array.isArray(o.days)||!Array.isArray(o.localEvents)||!o.localEvents.every(validateEvent))throw Error('このアプリの正常なバックアップではありません。');for(const [s,d] of Object.entries(o.days)){if(!validDate(s)||!d||!str(d.memo)||!Array.isArray(d.strokes)||!Array.isArray(d.attachments)||!Array.isArray(d.links)||!Array.isArray(d.linked))throw Error('手帳ページの形式が不正です。');if(d.todos!==undefined&&(!Array.isArray(d.todos)||!d.todos.every(validateTodo)||new Set(d.todos.map(t=>t.id)).size!==d.todos.length))throw Error('ToDoリストの形式が不正です。');for(const t of d.strokes){if(!t||!['pen','eraser'].includes(t.tool)||!/^#[0-9a-f]{6}$/i.test(t.color)||typeof t.width!=='number'||t.width<=0||t.width>1||!Array.isArray(t.points)||!t.points.every(p=>p&&[p.x,p.y,p.p].every(v=>typeof v==='number'&&v>=0&&v<=1)))throw Error('筆跡データが不正です。')}for(const f of d.attachments){if(!f||!str(f.id,300)||!str(f.name,500)||(f.description!==undefined&&!str(f.description,ITEM_DESCRIPTION_LIMIT))||!supportedTypes.includes(f.type)||!(validDataURL(f.data,f.type)||(((o.version>=2&&f.storage==='onedrive')||(o.version===3&&f.storage==='drive'))&&str(f.cloudKey,1000)&&str(f.itemId,1000)&&Number.isSafeInteger(f.size)&&f.size>=0&&f.size<=10*1024*1024)))throw Error('添付資料の形式が不正です。')}for(const l of d.links){if(!l||!str(l.id,300)||!safeURL(l.url)||!str(l.title,300)||(l.description!==undefined&&!str(l.description,ITEM_DESCRIPTION_LIMIT)))throw Error('リンクデータが不正です。')}for(const n of d.linked){if(!n||!str(n.id,300)||!str(n.eventId,300)||!str(n.title,500)||!str(n.text)||!['local','google'].includes(n.source))throw Error('予定メモの形式が不正です。')}}return o}
 async function restoreBackupImpl(f){try{const o=validateBackup(JSON.parse(await f.text()));if(window.plannerCloud?.isActive()){throw Error('Google Drive優先保存中です。Google Driveの手帳読込を使用するか、端末内保存へ戻してから復元してください。')}if(Object.values(o.days).some(d=>d.attachments.some(f=>f.storage==='onedrive'||f.storage==='drive'))){throw Error('クラウド参照を含む軽量バックアップです。「Google Driveから読込」を使うか、完全バックアップを復元してください。')}if(!confirm('現在の手帳内データを置き換えます。Googleカレンダーの予定には変更を加えません。復元しますか？'))return;await flush();const items=[['localEvents',o.localEvents],...Object.entries(o.days).map(([s,d])=>['day:'+s,d])];await enqueue(items,true);days=o.days;localEvents=o.localEvents;saveFailed=false;status('端末に保存済み');renderAll();notice('バックアップを復元しました。')}catch(e){notice('復元できませんでした：'+e.message,true);alert('復元できませんでした：'+e.message)}}
-function search(){const q=$('searchTerm').value.trim().toLocaleLowerCase('ja');const wrap=$('searchResults');wrap.replaceChildren();if(!q)return;const results=[];for(const [s,d] of Object.entries(days)){const txt=[d.memo,...d.linked.flatMap(n=>[n.title,n.text]),...d.attachments.flatMap(f=>[f.name,itemDescriptionText(f)]),...d.links.flatMap(x=>[x.title,x.url,itemDescriptionText(x)])].join(' ');if(txt.toLocaleLowerCase('ja').includes(q))results.push({s,title:'手帳ページ',detail:txt.slice(0,150)})}for(const e of localEvents)if((titleOf(e)+' '+e.location+' '+(e.description||'')).toLocaleLowerCase('ja').includes(q))results.push({s:eventDate(e),title:titleOf(e),detail:'手帳の予定'});results.sort((a,b)=>b.s.localeCompare(a.s));if(!results.length){wrap.append(el('div','empty','一致する手帳データはありません'));return}for(const r of results){const b=el('button','search-row');b.append(el('strong','',jp(r.s)+'　'+r.title),el('small','',r.detail));b.onclick=()=>{$('searchDialog').close();select(r.s)};wrap.append(b)}}
+function search(){const q=$('searchTerm').value.trim().toLocaleLowerCase('ja');const wrap=$('searchResults');wrap.replaceChildren();if(!q)return;const results=[];for(const [s,d] of Object.entries(days)){const txt=[d.memo,...(d.todos||[]).map(t=>t.text),...d.linked.flatMap(n=>[n.title,n.text]),...d.attachments.flatMap(f=>[f.name,itemDescriptionText(f)]),...d.links.flatMap(x=>[x.title,x.url,itemDescriptionText(x)])].join(' ');if(txt.toLocaleLowerCase('ja').includes(q))results.push({s,title:'手帳ページ',detail:txt.slice(0,150)})}for(const e of localEvents)if((titleOf(e)+' '+e.location+' '+(e.description||'')).toLocaleLowerCase('ja').includes(q))results.push({s:eventDate(e),title:titleOf(e),detail:'手帳の予定'});results.sort((a,b)=>b.s.localeCompare(a.s));if(!results.length){wrap.append(el('div','empty','一致する手帳データはありません'));return}for(const r of results){const b=el('button','search-row');b.append(el('strong','',jp(r.s)+'　'+r.title),el('small','',r.detail));b.onclick=()=>{$('searchDialog').close();select(r.s)};wrap.append(b)}}
 function printJournal(){const p=el('div','print-memo',getDay().memo||'');$('memo').after(p);window.print();p.remove()}
 async function runMutation(fn,args){if(syncApplying)return;appMutationCount++;try{return await fn(...args)}finally{appMutationCount--;window.plannerSync?.resume()}}
 function submitEvent(...a){return runMutation(submitEventImpl,a)}
@@ -205,6 +273,9 @@ function wire(){
  $('attachBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=()=>{const fs=[...$('fileInput').files],s=selected;$('fileInput').value='';attachFiles(fs,s)};
  $('linkBtn').onclick=addLink;$('printBtn').onclick=printJournal;$('settingsBtn').onclick=openSettings;$('googleBtn').onclick=openSettings;$('connect').onclick=connectGoogle;$('disconnect').onclick=()=>{if(googleBusy)return;if(!confirm('Googleカレンダーの接続を解除し、この端末のGoogle予定の保存コピーを消去します。Googleカレンダー本体と手帳内データは残ります。'))return;clearGoogleCache();expireToken();notice('Googleの接続を解除し、端末のGoogle予定コピーを消去しました。手帳内データは残っています。')};$('refresh').onclick=()=>refreshGoogle(true);
  $('backup').onclick=()=>downloadJSON(true);$('lightBackup').onclick=()=>downloadJSON(false);$('previewDialog').addEventListener('close',()=>{if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';$('previewContent').replaceChildren()});$('restore').onclick=()=>$('restoreInput').click();$('restoreInput').onchange=()=>{const f=$('restoreInput').files[0];$('restoreInput').value='';if(f)restoreBackup(f)};
+ $('jumpTodo').onclick=()=>jumpJournal('todoSection');$('todoAdd').onclick=()=>openTodo();$('todoForm').onsubmit=saveTodo;
+ $('todoOverview').onclick=()=>{renderTodoOverview();$('todoOverviewDialog').showModal()};$('todoOverviewDialog').addEventListener('close',()=>window.plannerSync?.resume());
+ $('todoDialog').addEventListener('cancel',e=>{if(todoBusy)e.preventDefault()});$('todoDialog').addEventListener('close',()=>{if(!$('todoDialog').open)todoTarget=null;window.plannerSync?.resume()});
  $('itemDescForm').onsubmit=saveItemDescription;$('itemDescDialog').addEventListener('cancel',e=>{if($('itemDescSave').disabled)e.preventDefault()});$('itemDescDialog').addEventListener('close',()=>{if(!$('itemDescDialog').open)itemDescriptionTarget=null;window.plannerSync?.resume()});
  $('searchBtn').onclick=()=>{$('searchDialog').showModal();search()};$('searchTerm').oninput=search;
  document.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>$(x.dataset.close).close());

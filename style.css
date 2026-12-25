@@ -20,3 +20,12 @@
 #inkSection,#photoSection,#linkSection{scroll-margin-top:14px}
 @media(pointer:coarse){.journal-nav .button{min-height:44px}.ink-mode .touch-toggle{min-height:44px}}
 @media print{.journal-nav,.ink-mode{display:none!important}}
+
+#syncStatus{white-space:pre-line;font-size:13px;line-height:1.6;margin:8px 0}
+.sync-warning{color:#966526;font-weight:600;margin-top:10px}
+.sync-conflict{margin-top:10px;border:1px solid var(--line);border-radius:9px;background:#f9f7ef;padding:9px}
+.sync-choice{margin-top:8px;display:grid;gap:6px;background:#fffefa;padding:8px;border-radius:5px}
+.sync-choice pre{max-height:180px;overflow:auto;font:inherit;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.sync-choice button{justify-self:start}.sync-mini{white-space:nowrap}
+.sync-apply-lock .workspace,.sync-apply-lock .top{pointer-events:none}
+@media(max-width:500px){.topactions{flex-wrap:wrap;justify-content:flex-end}.sync-mini{font-size:10px!important;padding:4px 6px!important}}

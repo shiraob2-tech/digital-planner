@@ -6,9 +6,9 @@
  const enabled=()=>pref.enabled===true;
  function remember(){localStorage.setItem(PREF,JSON.stringify(pref))}
  function allowed(){return enabled()&&cloud()?.syncAllowed()&&cloud().syncBinding()===pref.binding}
- function busyEditing(){const a=document.activeElement;return !!(appMutationCount||drawing||fingerScroll||$('eventDialog').open||$('previewDialog').open||$('searchDialog').open||(a?.closest?.('.workspace')&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName)))}
+ function busyEditing(){const a=document.activeElement;return !!(appMutationCount||drawing||fingerScroll||$('eventDialog').open||$('previewDialog').open||$('itemDescDialog').open||$('searchDialog').open||(a?.closest?.('.workspace')&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName)))}
  function say(s,w=false){message=s;warn=w;view()}
- function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n場所：'+v.location:'')+(v.description?'\n説明：'+v.description:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return v.name||v.title||v.url||'記録'}
+ function short(v,field){if(v===null)return '削除';if(field==='memo')return v||'（空欄）';if(field==='linked')return (v.title||'予定メモ')+'\n'+v.text;if(field==='event')return v.summary+'\n'+(v.start.date||v.start.dateTime)+' ～ '+(v.end.date||v.end.dateTime)+(v.location?'\n場所：'+v.location:'')+(v.description?'\n説明：'+v.description:'');if(field==='strokes')return '筆跡（'+v.points.length+'点）';return (v.name||v.title||v.url||'記録')+(v.description?'\n説明：'+v.description:'')}
  function conflictList(){
   const list=$('syncConflicts');if(!list)return;
   const conflicts=engine.conflicts(r7State),sig=JSON.stringify([enabled(),allowed(),running,conflicts]);if(sig===conflictSig)return;conflictSig=sig;list.replaceChildren();if(!conflicts.length)return;
@@ -72,7 +72,8 @@
    commitSerial=serial;
    if(changed||state.pending||!r7State){
     await txWrite([['localEvents',data.localEvents],...Object.entries(data.days).map(([s,d])=>['day:'+s,d]),['r7Sync',state]],true);
-    r7State=state;days=data.days;localEvents=data.localEvents;if(changed)renderAll()
+    // Keep editable objects separate from the last observed replica values.
+    r7State=state;days=snapshot(data.days);localEvents=snapshot(data.localEvents);if(changed)renderAll()
    }else r7State=state;
   }finally{setLock(false)}
   if(state.pending){if(!allowed())throw Error('Google Driveへの接続が切れました。端末に変更を保存しています。');await c.syncWrite(engine.packet(state),key)}
